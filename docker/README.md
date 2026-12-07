@@ -194,14 +194,25 @@ To open a shell as the development account in the writable checkout:
 docker compose exec --user user -w /home/user/argo-scg-source sensu bash
 ```
 
-The precreated SCG environment is owned recursively by `user`. To install an
-editable package there:
+### Prepare an editable installation
+
+In the shell opened above, activate the
+[`/opt/argo-scg` virtual environment](#python-environments-and-writable-development-paths),
+which is owned recursively by `user`, and prepare the writable checkout:
 
 ```sh
-docker compose exec --user user -w /home/user/argo-scg-source sensu \
-  /opt/argo-scg/bin/python -m pip install -e .
-docker compose exec --user user sensu /opt/argo-scg/bin/python -m pip check
+source /opt/argo-scg/bin/activate
+make clean
+make editable-install
+python -m pip check
 ```
+
+`make clean` removes build artifacts, Python caches, and temporary script
+symlinks. `make editable-install` recreates the importable script symlinks under
+`exec/` and runs `pip install -e .` in the active environment, so Python source
+changes are available without reinstalling the package. Keep these symlinks
+while developing; if you run `make clean` again, rerun `make editable-install`
+before using the installed command-line tools.
 
 When working interactively, `source /opt/argo-scg/bin/activate` selects that
 environment's Python and installed commands. Console entry points installed by

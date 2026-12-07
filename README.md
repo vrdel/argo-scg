@@ -12,6 +12,13 @@ Component is supported on CentOS 7 and Rocky 9. RPM package and its dependencies
 yum install -y argo-scg
 ```
 
+## Development
+
+See the [development README](docker/README.md) for the local Sensu setup and
+[preparing an editable installation](docker/README.md#prepare-an-editable-installation)
+using the provided
+[`/opt/argo-scg` virtual environment](docker/README.md#python-environments-and-writable-development-paths).
+
 ## Configuration
 
 For a local Rocky 9 environment with a connected Sensu backend and agent, see
