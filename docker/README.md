@@ -203,6 +203,17 @@ system commands and `/usr/local/bin` source wrappers before `/opt/argo-scg/bin`.
 The Sensu entrypoint and wrappers therefore use the system `python3` unless you
 explicitly change their execution environment.
 
+Compose mounts the named volume `scg-venv` at `/opt/argo-scg`. On first use,
+Docker populates it from the virtual environment prepared in the image,
+including its `user` ownership. Editable installations and additional packages
+installed there survive container recreation and `docker compose down`.
+`docker compose down --volumes` deletes this environment along with the other
+project volumes. Rebuilding the image does not refresh an existing volume's
+Python environment; recreate the volume when you need a fresh one.
+When adopting this mount for an existing container, rerun `make editable-install`
+after recreation: packages previously installed in the container's writable
+layer are not migrated into the new volume.
+
 Compose also provides these host mounts:
 
 | Container path               | Host source                       | Access     |
@@ -546,10 +557,12 @@ sandbox, use `-t dev` as shown above.
 
 ## Persistence, credentials, and reset
 
-Compose uses two named volumes:
+Compose uses three named volumes:
 
 - `backend-data`: Sensu's embedded database under `/var/lib/sensu`.
 - `dev-state`: API key, SCG configuration, bootstrap markers, and agent cache.
+- `scg-venv`: `/opt/argo-scg`, including editable installations and development
+  dependencies. The editable source itself stays in the host checkout.
 
 Stop without removing data:
 
@@ -569,9 +582,10 @@ docker compose down --volumes
 docker compose up -d --wait
 ```
 
-That reset removes the sandbox's checks, entities, events, credentials, and
-persisted SCG configuration. Keep the two volumes together when moving or
-restoring the environment.
+That reset removes the sandbox's checks, entities, events, credentials,
+persisted SCG configuration, and SCG virtual environment. Run
+`make editable-install` again in the freshly initialized virtual environment.
+Keep `backend-data` and `dev-state` together when moving or restoring Sensu state.
 
 ## Build and run without Compose
 
@@ -583,6 +597,7 @@ docker run -d --name argo-scg-dev --init \
   -p 127.0.0.1:3000:3000 -p 127.0.0.1:8080:8080 \
   -v argo-scg-backend:/var/lib/sensu \
   -v argo-scg-state:/var/lib/scg-dev \
+  -v argo-scg-venv:/opt/argo-scg \
   argo-scg-sensu-dev:rocky9
 ```
 

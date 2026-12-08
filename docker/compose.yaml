@@ -22,6 +22,7 @@ services:
       - ../:/workspace:ro
       - backend-data:/var/lib/sensu
       - dev-state:/var/lib/scg-dev
+      - scg-venv:/opt/argo-scg
       - ../:/home/user/argo-scg-source:rw
       - $HOME:/mnt
       - $HOME/.docker_zsh_history:/home/user/.zsh_history
@@ -30,3 +31,4 @@ services:
 volumes:
   backend-data:
   dev-state:
+  scg-venv:
