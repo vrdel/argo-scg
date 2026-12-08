@@ -24,7 +24,25 @@ Rocky 9 container
     |       |
     |       +-- local POEM/WebAPI fixtures (127.0.0.1:8000)
     |
-    +-- /workspace --> live repository checkout
+    +-- live source mounts (same host repository checkout)
+    |       |
+    |       +-- /workspace (read-only)
+    |       |       +-- system Python + /usr/local/bin source wrappers
+    |       |
+    |       +-- /home/user/argo-scg-source (read-write)
+    |               +-- edit source; changes also appear in /workspace
+    |
+    +-- /opt/argo-scg (Python 3.9 virtual environment, owned by user)
+            |
+            +-- source /opt/argo-scg/bin/activate
+            +-- cd /home/user/argo-scg-source
+            +-- make clean && make editable-install
+                    |
+                    +-- creates importable script symlinks in exec/
+                    +-- pip install -e .
+                            |
+                            +-- virtual environment imports live checkout
+                            +-- installs console commands in /opt/argo-scg/bin
 ```
 
 ## Start
@@ -52,16 +70,16 @@ cp .env.example .env
 
 Useful settings include:
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `SENSU_ADMIN_USER` | `admin` | Initial Sensu administrator username |
-| `SENSU_ADMIN_PASSWORD` | `scg-dev-password` | Initial Sensu administrator password |
-| `SENSU_UI_PORT` | `3000` | Host port for the web UI |
-| `SENSU_API_PORT` | `8080` | Host port for the backend HTTP API |
-| `SENSU_AGENT_PORT` | `8081` | Host port for the backend WebSocket listener |
-| `SENSU_VERSION` | empty | Optional Sensu RPM version to install at build time |
-| `USER_SHELL` | `/bin/bash` | Login shell assigned to the image's `user` account at build time |
-| `DOTFILES` | `false` | Reserved example setting; currently not connected to a build argument or startup action |
+| Variable               | Default            | Purpose                                                                                 |
+| ---                    | ---                | ---                                                                                     |
+| `SENSU_ADMIN_USER`     | `admin`            | Initial Sensu administrator username                                                    |
+| `SENSU_ADMIN_PASSWORD` | `scg-dev-password` | Initial Sensu administrator password                                                    |
+| `SENSU_UI_PORT`        | `3000`             | Host port for the web UI                                                                |
+| `SENSU_API_PORT`       | `8080`             | Host port for the backend HTTP API                                                      |
+| `SENSU_AGENT_PORT`     | `8081`             | Host port for the backend WebSocket listener                                            |
+| `SENSU_VERSION`        | empty              | Optional Sensu RPM version to install at build time                                     |
+| `USER_SHELL`           | `/bin/bash`        | Login shell assigned to the image's `user` account at build time                        |
+| `DOTFILES`             | `false`            | Reserved example setting; currently not connected to a build argument or startup action |
 
 Variables exported in your host shell take precedence over `.env`. When running
 from the repository root, you can select the file explicitly:
@@ -166,10 +184,10 @@ files in their working directory and `/workspace` is mounted read-only.
 The default working directory is `/home/user`. The image includes two separate
 Python environments:
 
-| Environment | Interpreter | Purpose |
-| --- | --- | --- |
-| `/opt/poetry-tool` | Python 3.12 | Runs Poetry 2 through `/usr/local/bin/poetry` |
-| `/opt/argo-scg` | Python 3.9 | Available for editable or wheel installation of SCG |
+| Environment        | Interpreter | Purpose                                             |
+| ---                | ---         | ---                                                 |
+| `/opt/poetry-tool` | Python 3.12 | Runs Poetry 2 through `/usr/local/bin/poetry`       |
+| `/opt/argo-scg`    | Python 3.9  | Available for editable or wheel installation of SCG |
 
 Neither environment is activated automatically. The default `PATH` puts the
 system commands and `/usr/local/bin` source wrappers before `/opt/argo-scg/bin`.
@@ -178,12 +196,12 @@ explicitly change their execution environment.
 
 Compose also provides these host mounts:
 
-| Container path | Host source | Access |
-| --- | --- | --- |
-| `/workspace` | Repository checkout | Read-only |
-| `/home/user/argo-scg-source` | Same repository checkout | Read-write |
-| `/mnt` | Host home directory | Read-write |
-| `/home/user/.zsh_history` | Host `~/.docker_zsh_history` file | Read-write |
+| Container path               | Host source                       | Access     |
+| ---                          | ---                               | ---        |
+| `/workspace`                 | Repository checkout               | Read-only  |
+| `/home/user/argo-scg-source` | Same repository checkout          | Read-write |
+| `/mnt`                       | Host home directory               | Read-write |
+| `/home/user/.zsh_history`    | Host `~/.docker_zsh_history` file | Read-write |
 
 Create the history file before starting Compose, as shown above. Changes through
 the writable mounts affect the corresponding host files.
@@ -292,16 +310,16 @@ docker compose exec sensu python3 -c \
 
 The result should be `/workspace/modules/generator.py`.
 
-| What you edit | How to exercise the change |
-| --- | --- |
-| Existing SCG modules or command scripts | Run the command again; synchronize if it generates Sensu configuration |
-| Unit tests | Run the tests again |
-| Fixture JSON files | Synchronize; the server reads JSON on every request |
-| Local probe code | Execute the check again |
-| `fixtures.py` or `start.py` | Restart the container to load the edited Python code |
-| Backend or agent YAML | Restart; agent entity settings already stored in Sensu may also need an API update |
-| Dockerfile, installed dependencies, or build arguments | Rebuild the image and recreate the container |
-| Compose ports, environment, or mounts | Run `docker compose up -d --force-recreate` |
+| What you edit                                          | How to exercise the change                                                         |
+| ---                                                    | ---                                                                                |
+| Existing SCG modules or command scripts                | Run the command again; synchronize if it generates Sensu configuration             |
+| Unit tests                                             | Run the tests again                                                                |
+| Fixture JSON files                                     | Synchronize; the server reads JSON on every request                                |
+| Local probe code                                       | Execute the check again                                                            |
+| `fixtures.py` or `start.py`                            | Restart the container to load the edited Python code                               |
+| Backend or agent YAML                                  | Restart; agent entity settings already stored in Sensu may also need an API update |
+| Dockerfile, installed dependencies, or build arguments | Rebuild the image and recreate the container                                       |
+| Compose ports, environment, or mounts                  | Run `docker compose up -d --force-recreate`                                        |
 
 Command wrappers are created at image build time. If you add a new script under
 `exec/`, you can immediately run it as
@@ -316,14 +334,14 @@ paths. Add tests or adapt the demo fixtures and verification for your new featur
 The fixture service reads JSON files for each request; editing these files on the
 host does not require a restart:
 
-| File under `docker/fixtures/` | POEM/WebAPI response |
-| --- | --- |
-| `metrics.json` | Metric configurations |
-| `profiles.json` | Metric profiles |
-| `endpoints.json` | Topology endpoints |
-| `groups.json` | Topology group mapping |
-| `overrides.json` | Global, host attribute, and metric parameter overrides |
-| `default-ports.json` | Default ports |
+| File under `docker/fixtures/` | POEM/WebAPI response                                   |
+| ---                           | ---                                                    |
+| `metrics.json`                | Metric configurations                                  |
+| `profiles.json`               | Metric profiles                                        |
+| `endpoints.json`              | Topology endpoints                                     |
+| `groups.json`                 | Topology group mapping                                 |
+| `overrides.json`              | Global, host attribute, and metric parameter overrides |
+| `default-ports.json`          | Default ports                                          |
 
 The fixture service wraps WebAPI responses in `{"data": ...}` and returns POEM
 responses directly, as expected by the existing clients. It ignores API tokens
@@ -393,12 +411,12 @@ Generated configuration is `/etc/argo-scg/scg.conf`, a symlink to
 `/var/lib/scg-dev/api-key`. Startup shares these paths with the development
 user's group, without making them world-readable:
 
-| Path | Permissions | Development-user access |
-| --- | --- | --- |
-| `/var/lib/scg-dev` | `0750`, group `user` | Traverse and list |
-| `/var/lib/scg-dev/scg.conf` | `0660`, group `user` | Read and update the existing config |
-| `/var/lib/scg-dev/api-key` | `0640`, group `user` | Read |
-| `/var/log/argo-scg` | `2770`, group `user`, default ACL | Write logs and rotate them |
+| Path                        | Permissions                       | Development-user access             |
+| ---                         | ---                               | ---                                 |
+| `/var/lib/scg-dev`          | `0750`, group `user`              | Traverse and list                   |
+| `/var/lib/scg-dev/scg.conf` | `0660`, group `user`              | Read and update the existing config |
+| `/var/lib/scg-dev/api-key`  | `0640`, group `user`              | Read                                |
+| `/var/log/argo-scg`         | `2770`, group `user`, default ACL | Write logs and rotate them          |
 
 Existing SCG log files are made group-writable. The directory's setgid bit and
 default ACL preserve group write access when either root or `user` creates new
