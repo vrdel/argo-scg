@@ -7,6 +7,12 @@ for execution and read-write at `/home/user/argo-scg-source` for development.
 Source edits through either the host or the writable mount are immediately
 available to commands running from `/workspace`.
 
+For developing SCG, use an editable installation from `/home/user/argo-scg-source`
+in the [`/opt/argo-scg` virtual environment](#python-environments-and-writable-development-paths).
+This is the primary development workflow: edit the checkout and run its installed
+console commands using the same environment. The container's startup and demo
+commands use `/workspace` through source wrappers, which also see those edits.
+
 ```text
 Host browser / curl
     |
@@ -28,12 +34,15 @@ Rocky 9 container
     |       |
     |       +-- /workspace (read-only)
     |       |       +-- system Python + /usr/local/bin source wrappers
+    |       |       +-- runs live source on each command invocation
+    |       |           (no editable installation required)
     |       |
     |       +-- /home/user/argo-scg-source (read-write)
     |               +-- edit source; changes also appear in /workspace
     |
-    +-- /opt/argo-scg (Python 3.9 virtual environment, owned by user)
+    +-- primary SCG development workflow: editable installation
             |
+            +-- /opt/argo-scg (Python 3.9 virtual environment, owned by user)
             +-- source /opt/argo-scg/bin/activate
             +-- cd /home/user/argo-scg-source
             +-- make clean && make editable-install
@@ -214,6 +223,9 @@ docker compose exec --user user -w /home/user/argo-scg-source sensu bash
 
 ### Prepare an editable installation
 
+Use this workflow when developing SCG features and running the installed console
+commands against your working checkout.
+
 In the shell opened above, activate the
 [`/opt/argo-scg` virtual environment](#python-environments-and-writable-development-paths),
 which is owned recursively by `user`, and prepare the writable checkout:
@@ -244,8 +256,68 @@ valid metadata summary.
 
 ## Develop SCG with live source edits
 
-With Compose, the repository bind mount makes saved host edits immediately
-visible inside the running container:
+The editable installation described above is the primary workflow for developing
+SCG.
+
+The editable installation maps imports back to the writable checkout. For
+example, `scg-reload` resolves to the original script through a symlink created
+by `make editable-install`:
+
+```text
+Host repository checkout
+    |
+    +-- bind mount --> /home/user/argo-scg-source/
+                           |
+                           +-- modules/
+                           |     +-- generator.py
+                           |     +-- sensu.py
+                           |
+                           +-- exec/
+                                 +-- scg-reload.py (original script)
+                                 +-- scg_reload.py -> scg-reload.py (symlink)
+
+/opt/argo-scg/ (activated virtual environment)
+    |
+    +-- bin/python
+    |     |
+    |     +-- editable import mapping --> writable checkout
+    |           |
+    |           +-- argo_scg.generator --> modules/generator.py
+    |           +-- argo_scg.sensu     --> modules/sensu.py
+    |           +-- argo_scg.exec      --> exec/
+    |
+    +-- bin/scg-reload (installed console command)
+          |
+          +-- argo_scg.exec.scg_reload:main
+                |
+                +-- exec/scg_reload.py -> exec/scg-reload.py
+                      (under /home/user/argo-scg-source)
+```
+
+The import mapping is managed by setuptools; it does not copy the Python source
+into the virtual environment. Save an edit, then run the installed command again
+to use the updated source.
+
+The console commands installed in `/opt/argo-scg/bin` map to the original
+scripts as follows. Paths under `exec/` are relative to the writable checkout.
+
+| Console command   | Importable script         | Original script           |
+| ---               | ---                       | ---                       |
+| `scg-reload`      | `exec/scg_reload.py`      | `exec/scg-reload.py`      |
+| `scg-ack`         | `exec/scg_ack.py`         | `exec/scg-ack.py`         |
+| `scg-run-check`   | `exec/scg_run_check.py`   | `exec/scg-run-check`      |
+| `sensu-events`    | `exec/sensu_events.py`    | `exec/sensu-events`       |
+| `sensu2publisher` | `exec/sensu2publisher.py` | `exec/sensu2publisher.py` |
+
+The importable scripts in the first four rows are symlinks created by
+`make editable-install`. `sensu2publisher.py` already has an importable filename
+and needs no symlink. Each console command calls its module's `main()` function.
+
+The container's startup and demo commands use the `/workspace` bind mount,
+system Python, and `/usr/local/bin` source wrappers. Those commands can exercise
+the same source edits against the running Sensu environment without activating
+`/opt/argo-scg`. With Compose, saved host edits are immediately visible at both
+mount paths:
 
 ```text
 Host checkout                     Container
