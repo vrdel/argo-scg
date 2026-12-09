@@ -34,6 +34,8 @@ sdist: clean
 	BUILD_VER=${PKGVERSION} poetry run python3 -m build -s
 	mv -f dist/*.tar.gz .
 
+sources: sdist
+
 editable-install: create-links
 	pip install -e .
 
