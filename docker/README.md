@@ -109,6 +109,11 @@ Default login:
 - Username: `admin`
 - Password: `scg-dev-password`
 
+The Sensu agent uses username `agent` and password `agentpass`. Startup updates
+that backend user's password before starting the agent, including when reusing
+an existing database. Use `--user agent --password agentpass` when launching
+additional agents for this development backend.
+
 Host ports are bound to `127.0.0.1`. The example uses HTTP and development
 credentials. Agent communication stays on the container's loopback interface;
 embedded etcd ports are not published. No systemd or privileged container is

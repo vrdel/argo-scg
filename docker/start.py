@@ -156,7 +156,20 @@ def serve_fixtures():
     ).ok)
 
 
+def configure_agent_password(headers):
+    password_hash = subprocess.run(
+        ["sensuctl", "user", "hash-password", "agentpass"],
+        check=True, capture_output=True, text=True, timeout=30,
+    ).stdout.strip()
+    response = requests.put(
+        API + "/api/core/v2/users/agent/reset_password", headers=headers,
+        json={"username": "agent", "password_hash": password_hash}, timeout=10,
+    )
+    response.raise_for_status()
+
+
 def register_agent(headers):
+    configure_agent_password(headers)
     start("sensu-agent", "start", "--config-file", str(ROOT / "agent.yml"))
     wait_for("agent registration", lambda: requests.get(
         API + "/api/core/v2/namespaces/dev/entities/scg-dev-agent",

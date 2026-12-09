@@ -5,7 +5,7 @@ backend-url:
 subscriptions:
   - entity:scg-dev-agent
 user: agent
-password: P@ssw0rd!
+password: agentpass
 cache-dir: /var/lib/scg-dev/agent-cache
 api-host: 127.0.0.1
 log-level: info
