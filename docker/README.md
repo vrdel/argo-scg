@@ -2,10 +2,10 @@
 
 A single Rocky Linux 9 container runs Sensu backend, Sensu agent, and a local
 POEM/WebAPI fixture server. `sensuctl` and the ARGO-SCG commands are available
-inside the container. Compose mounts this checkout read-only at `/workspace`
-for execution and read-write at `/home/user/argo-scg-source` for development.
-Source edits through either the host or the writable mount are immediately
-available to commands running from `/workspace`.
+inside the container. Compose mounts root of the source code checkout read-only
+at `/workspace` for execution and read-write at `/home/user/argo-scg-source` for
+development. Source edits through either the host or the writable mount are
+immediately available to commands running from `/workspace`.
 
 For developing SCG, use an editable installation from `/home/user/argo-scg-source`
 in the [`/opt/argo-scg` virtual environment](#python-environments-and-writable-development-paths).
@@ -69,6 +69,11 @@ Docker Engine and the Compose plugin are required. The first build downloads
 Rocky packages and Sensu RPMs from the official `sensu/stable` repository.
 Build arguments can select a Sensu version through `SENSU_VERSION`; leaving it
 empty installs the current stable backend, agent, and CLI packages.
+
+The image installs `sensu-go-backend`, `sensu-go-agent`, and `sensu-go-cli`
+(providing `sensuctl`), plus Python development/build tools, `rpmdevtools`, Git,
+Make, and debugging utilities. SCG itself runs from source code checkout rather than
+an installed SCG RPM.
 
 Compose automatically loads `docker/.env` for this project. `.env.example` is a
 template and is not loaded automatically. To create your local settings:
